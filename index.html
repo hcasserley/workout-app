@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Workout Logger</title>
+  <meta name="description" content="Offline-first workout set logger">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e0f12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Workout">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="landing-screen" class="landing" aria-labelledby="landing-title">
+    <div class="landing-inner">
+      <header class="landing-header">
+        <h1 id="landing-title" class="landing-title">Workout Logger</h1>
+        <p class="landing-subtitle">Pick a gym to start logging.</p>
+      </header>
+
+      <div class="landing-gyms" role="group" aria-label="Choose gym">
+        <button type="button" class="gym-btn" data-gym="MA" aria-pressed="false">MA<span class="gym-last">Last used</span></button>
+        <button type="button" class="gym-btn" data-gym="RHC" aria-pressed="false">RHC<span class="gym-last">Last used</span></button>
+        <button type="button" class="gym-btn" data-gym="Stiles Lane" aria-pressed="false">Stiles Lane<span class="gym-last">Last used</span></button>
+      </div>
+
+      <div id="nag" class="nag hidden" role="alert">
+        <div class="nag-inner">
+          <p id="nag-text" class="nag-text"></p>
+          <button type="button" id="nag-export" class="btn btn-primary btn-small">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="landing-actions">
+        <button type="button" id="export-btn" class="btn">Export CSV</button>
+        <button type="button" id="import-btn" class="btn">Import / restore from CSV</button>
+        <p id="last-export" class="hint"></p>
+      </div>
+
+      <p class="footer-note">All data stays on this device. Export a CSV regularly &mdash; iPhone can clear storage for web apps.</p>
+    </div>
+  </section>
+
+  <section id="logger-screen" class="logger hidden" aria-label="Logger">
+    <header class="logger-header">
+      <button type="button" id="back-btn" class="back-btn" aria-label="Back to gyms">&lsaquo; Gyms</button>
+      <span id="gym-name" class="gym-name">MA</span>
+    </header>
+
+    <main class="app-main">
+    <section class="card" aria-labelledby="context-title">
+      <h2 id="context-title" class="sr-only">Date</h2>
+      <label class="field-label" for="date-input">Date</label>
+      <input type="date" id="date-input" class="date-input">
+    </section>
+
+    <section class="card" id="exercise-card">
+      <label class="field-label" for="exercise-select">Exercise</label>
+      <select id="exercise-select" class="select"></select>
+      <div id="custom-panel" class="custom-panel hidden">
+        <label class="field-label" for="custom-input">Custom workout</label>
+        <input type="text" id="custom-input" class="text-input" placeholder="e.g. incline DB press"
+               autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
+        <div id="custom-chips" class="chips hidden" aria-label="Previous custom workouts"></div>
+      </div>
+    </section>
+
+    <section class="card" id="last-time-card" aria-labelledby="last-time-title">
+      <h2 id="last-time-title" class="section-title">Last time</h2>
+      <p id="last-time-prev" class="last-time-line">No previous sets</p>
+      <p id="last-time-notes" class="last-time-notes hidden"></p>
+      <p id="last-time-best" class="last-time-best hidden"></p>
+    </section>
+
+    <section class="card" id="set-card">
+      <div class="set-header">
+        <h2 id="set-badge" class="set-badge">Set 1</h2>
+      </div>
+      <div id="stepper-group">
+        <div class="field">
+          <span class="field-label">Weight <span class="unit">(lb)</span></span>
+          <div class="stepper">
+            <button type="button" class="step-btn" data-field="weight" data-dir="-1" aria-label="Decrease weight">&minus;</button>
+            <input type="number" id="weight-input" class="step-input" inputmode="decimal" step="5" min="0" value="0" aria-label="Weight in pounds">
+            <button type="button" class="step-btn" data-field="weight" data-dir="1" aria-label="Increase weight">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Reps</span>
+          <div class="stepper">
+            <button type="button" class="step-btn" data-field="reps" data-dir="-1" aria-label="Decrease reps">&minus;</button>
+            <input type="number" id="reps-input" class="step-input" inputmode="numeric" step="1" min="0" value="10" aria-label="Reps">
+            <button type="button" class="step-btn" data-field="reps" data-dir="1" aria-label="Increase reps">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">RIR</span>
+          <div class="stepper">
+            <button type="button" class="step-btn" data-field="rir" data-dir="-1" aria-label="Decrease RIR">&minus;</button>
+            <input type="number" id="rir-input" class="step-input" inputmode="decimal" step="0.5" min="0" max="5" value="2" aria-label="Reps in reserve">
+            <button type="button" class="step-btn" data-field="rir" data-dir="1" aria-label="Increase RIR">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="notes-input">Notes <span class="unit">(optional)</span></label>
+          <input type="text" id="notes-input" class="text-input" placeholder="e.g. felt strong, slow negative" autocomplete="off">
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sets-card">
+      <div class="list-header">
+        <h2 id="set-list-title" class="section-title">Today's sets</h2>
+        <span id="set-count" class="count-badge"></span>
+      </div>
+      <ul id="set-list" class="set-list"></ul>
+      <p id="set-empty" class="empty-note">No sets logged yet for this date.</p>
+    </section>
+
+    <section class="card" id="data-card">
+      <h2 class="section-title">Settings</h2>
+      <div class="rest-setting">
+        <span class="field-label">Default rest</span>
+        <div class="rest-stepper">
+          <button type="button" id="rest-minus" class="step-btn step-btn-sm" aria-label="Decrease rest time">&minus;15s</button>
+          <span id="rest-value" class="rest-value">90s</span>
+          <button type="button" id="rest-plus" class="step-btn step-btn-sm" aria-label="Increase rest time">+15s</button>
+        </div>
+      </div>
+    </section>
+    </main>
+  </section>
+
+  <div id="bottom-dock" class="bottom-dock hidden">
+    <div id="timer-panel" class="timer-panel hidden" aria-live="off">
+      <div class="timer-row">
+        <span class="timer-label">Rest</span>
+        <span id="timer-time" class="timer-time">1:30</span>
+      </div>
+      <div class="timer-buttons">
+        <button type="button" id="timer-minus" class="timer-btn">&minus;15s</button>
+        <button type="button" id="timer-plus" class="timer-btn">+15s</button>
+        <button type="button" id="timer-stop" class="timer-btn timer-stop">Stop</button>
+      </div>
+    </div>
+    <button type="button" id="log-btn" class="btn btn-success log-btn">Log set</button>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept=".csv,text/csv,text/plain" class="sr-only" tabindex="-1">
+  <script src="app.js"></script>
+</body>
+</html>
