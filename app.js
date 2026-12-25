@@ -28,9 +28,6 @@
     reps: { step: 1, min: 0, max: 999, decimals: 0 },
     rir: { step: 0.5, min: 0, max: 5, decimals: 1 }
   };
-  const REST_MIN = 15;
-  const REST_MAX = 600;
-  const REST_STEP = 15;
 
   // --- pure-helpers:start ---
   function pad2(n) {
@@ -230,8 +227,7 @@
     return {
       sets: [],
       customExercises: [],
-      settings: { gym: GYMS[0], restSeconds: 90, lastExportAt: null },
-      timerEndAt: null
+      settings: { gym: GYMS[0], lastExportAt: null }
     };
   }
 
@@ -270,15 +266,9 @@
       }
       if (data.settings && typeof data.settings === 'object') {
         base.settings.gym = GYMS.indexOf(data.settings.gym) !== -1 ? data.settings.gym : GYMS[0];
-        const rest = Number(data.settings.restSeconds);
-        base.settings.restSeconds = Number.isFinite(rest)
-          ? Math.min(REST_MAX, Math.max(REST_MIN, Math.round(rest / REST_STEP) * REST_STEP))
-          : 90;
         const lastExport = Number(data.settings.lastExportAt);
         base.settings.lastExportAt = Number.isFinite(lastExport) && lastExport > 0 ? lastExport : null;
       }
-      const endAt = Number(data.timerEndAt);
-      base.timerEndAt = Number.isFinite(endAt) && endAt > 0 ? endAt : null;
       return base;
     } catch (err) {
       return base;
@@ -299,9 +289,7 @@
   let currentExercise = '';
   let isCustom = false;
   let editingId = null;
-  let timerHandle = null;
   let toastHandle = null;
-  let audioCtx = null;
   let wakeLock = null;
 
   function $(id) {
@@ -387,7 +375,6 @@
     renderSetsList();
     updateSetNumberBadge();
     renderLastTime();
-    if (state.timerEndAt) tickTimer();
     window.scrollTo(0, 0);
   }
 
@@ -529,7 +516,6 @@
 
   // ---------- Logging / editing sets ----------
   function handleLogSet() {
-    unlockAudio();
     const name = resolveExerciseName();
     if (!name) {
       toast('Type the exercise name first.');
@@ -559,7 +545,6 @@
     updateSetNumberBadge();
     updateNag();
     renderLastTime();
-    startRestTimer(state.settings.restSeconds);
     toast('Set ' + set.setNumber + ' logged');
   }
 
@@ -807,135 +792,6 @@
     return label;
   }
 
-  // ---------- Rest timer ----------
-  function renderTimerDisplay(seconds) {
-    const total = Math.max(0, Math.ceil(seconds));
-    const mins = Math.floor(total / 60);
-    const secs = total % 60;
-    $('timer-time').textContent = mins + ':' + pad2(secs);
-    $('timer-panel').classList.toggle('ending', total <= 10);
-  }
-
-  function showTimerPanel() {
-    $('timer-panel').classList.remove('hidden');
-    document.body.classList.add('has-timer');
-  }
-
-  function hideTimerPanel() {
-    $('timer-panel').classList.add('hidden');
-    document.body.classList.remove('has-timer');
-    stopTimerTick();
-  }
-
-  function ensureTimerTick() {
-    if (timerHandle) return;
-    timerHandle = setInterval(tickTimer, 200);
-  }
-
-  function stopTimerTick() {
-    if (timerHandle) {
-      clearInterval(timerHandle);
-      timerHandle = null;
-    }
-  }
-
-  function tickTimer() {
-    if (!state.timerEndAt) {
-      hideTimerPanel();
-      return;
-    }
-    const remainMs = state.timerEndAt - Date.now();
-    if (remainMs <= 0) {
-      finishTimer(-remainMs < 5000);
-      return;
-    }
-    renderTimerDisplay(remainMs / 1000);
-  }
-
-  function startRestTimer(seconds) {
-    if (!seconds || seconds <= 0) return;
-    state.timerEndAt = Date.now() + seconds * 1000;
-    saveState();
-    showTimerPanel();
-    renderTimerDisplay(seconds);
-    ensureTimerTick();
-  }
-
-  function addRestTime(deltaSeconds) {
-    if (!state.timerEndAt) return;
-    const next = state.timerEndAt + deltaSeconds * 1000;
-    if (next <= Date.now()) {
-      finishTimer(true);
-      return;
-    }
-    state.timerEndAt = next;
-    saveState();
-    tickTimer();
-  }
-
-  function finishTimer(withSound) {
-    state.timerEndAt = null;
-    saveState();
-    hideTimerPanel();
-    if (withSound) {
-      beep();
-      vibrate();
-      toast('Rest complete');
-    }
-  }
-
-  function resumeTimerIfNeeded() {
-    if (state.timerEndAt && state.timerEndAt > Date.now()) {
-      showTimerPanel();
-      renderTimerDisplay((state.timerEndAt - Date.now()) / 1000);
-      ensureTimerTick();
-    } else if (state.timerEndAt) {
-      state.timerEndAt = null;
-      saveState();
-    }
-  }
-
-  // ---------- Sound / vibration (best effort) ----------
-  function unlockAudio() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') {
-        const p = audioCtx.resume();
-        if (p && p.catch) p.catch(function () {});
-      }
-    } catch (err) { /* ignore */ }
-  }
-
-  function beep() {
-    try {
-      unlockAudio();
-      if (!audioCtx) return;
-      const start = audioCtx.currentTime;
-      for (let i = 0; i < 3; i++) {
-        const t = start + i * 0.28;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, t);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(t);
-        osc.stop(t + 0.24);
-      }
-    } catch (err) { /* ignore */ }
-  }
-
-  function vibrate() {
-    try {
-      if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 250]);
-    } catch (err) { /* ignore */ }
-  }
-
   // ---------- Screen wake lock (best effort) ----------
   function requestWakeLock() {
     try {
@@ -986,7 +842,6 @@
   }
 
   function exportCSV() {
-    unlockAudio();
     const csv = '\uFEFF' + buildCSV(state.sets);
     const filename = 'workout-log-' + todayISO() + '.csv';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -1087,18 +942,6 @@
     reader.readAsText(file);
   }
 
-  // ---------- Rest duration setting ----------
-  function renderRestSetting() {
-    $('rest-value').textContent = state.settings.restSeconds + 's';
-  }
-
-  function changeRestSetting(delta) {
-    const next = Math.min(REST_MAX, Math.max(REST_MIN, state.settings.restSeconds + delta));
-    state.settings.restSeconds = next;
-    saveState();
-    renderRestSetting();
-  }
-
   // ---------- Service worker ----------
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
@@ -1117,7 +960,7 @@
       });
     });
 
-    // Logger: back to the landing screen (state and rest timer keep running)
+    // Logger: back to the landing screen (state is kept)
     $('back-btn').addEventListener('click', showLanding);
 
     // Date
@@ -1213,15 +1056,6 @@
       }
     });
 
-    // Timer controls
-    $('timer-minus').addEventListener('click', function () { addRestTime(-REST_STEP); });
-    $('timer-plus').addEventListener('click', function () { addRestTime(REST_STEP); });
-    $('timer-stop').addEventListener('click', function () { finishTimer(false); });
-
-    // Rest default setting
-    $('rest-minus').addEventListener('click', function () { changeRestSetting(-REST_STEP); });
-    $('rest-plus').addEventListener('click', function () { changeRestSetting(REST_STEP); });
-
     // Data
     $('export-btn').addEventListener('click', exportCSV);
     $('nag-export').addEventListener('click', exportCSV);
@@ -1232,16 +1066,12 @@
       e.target.value = '';
     });
 
-    // Visibility: re-acquire wake lock, catch up timer/nag
+    // Visibility: re-acquire wake lock, refresh nag
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') {
         requestWakeLock();
-        if (state.timerEndAt) tickTimer();
         updateNag();
       }
-    });
-    window.addEventListener('focus', function () {
-      if (state.timerEndAt) tickTimer();
     });
   }
 
@@ -1251,7 +1081,6 @@
     buildExerciseOptions();
     $('date-input').value = todayISO();
     applyGym(state.settings.gym, false);
-    renderRestSetting();
     renderLastExport();
     bindEvents();
 
@@ -1260,7 +1089,6 @@
     selectExercise(first);
     renderSetsList();
     updateNag();
-    resumeTimerIfNeeded();
     showLanding();
     requestWakeLock();
     registerServiceWorker();
