@@ -104,7 +104,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   padding: 10px 12px calc(140px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 12px;
 }
-body.has-timer .app-main { padding-bottom: calc(330px + env(safe-area-inset-bottom)); }
 
 .card {
   background: var(--surface);
@@ -206,7 +205,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .btn-success:active { background: var(--success-press); }
 .btn-small { width: auto; min-height: 44px; padding: 0 14px; font-size: 15px; white-space: nowrap; }
 
-/* ---------- Bottom dock: rest timer + log button ---------- */
+/* ---------- Bottom dock: log button ---------- */
 .bottom-dock {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   max-width: 560px; margin: 0 auto;
@@ -220,27 +219,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   min-height: 64px; border-radius: 18px; font-size: 21px;
   box-shadow: 0 6px 20px rgba(61, 220, 132, .22);
 }
-
-.timer-panel {
-  padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
-}
-.timer-row { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
-.timer-label { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.timer-time {
-  font-size: 42px; font-weight: 800; line-height: 1;
-  font-variant-numeric: tabular-nums; letter-spacing: .01em;
-}
-.timer-panel.ending .timer-time { color: var(--accent); }
-.timer-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-.timer-btn {
-  min-height: 48px; border-radius: 12px;
-  background: var(--surface-2); border: 1px solid var(--border);
-  color: var(--text); font-size: 16px; font-weight: 700;
-}
-.timer-btn:active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.timer-stop { color: var(--danger); }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -303,15 +281,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .last-time-line { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
 .last-time-notes { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .last-time-best { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--accent); }
-
-/* ---------- Settings card ---------- */
-.rest-setting {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-}
-.rest-setting .field-label { margin: 0; }
-.rest-stepper { display: flex; align-items: center; gap: 8px; }
-.step-btn-sm { min-width: 64px; min-height: 44px; font-size: 15px; font-weight: 700; }
-.rest-value { min-width: 56px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
