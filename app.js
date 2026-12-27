@@ -21,6 +21,7 @@
     'delt cable machine',
     'leg raises'
   ];
+  const DOUBLE_TAP_MS = 2000;
   const GYMS = ['MA', 'RHC', 'Stiles Lane'];
   const CSV_HEADER = ['gym', 'date', 'exercise', 'equipment', 'set number', 'weight', 'reps', 'RIR', 'notes'];
   const STEPPERS = {
@@ -539,6 +540,15 @@
       notes: $('notes-input').value.trim(),
       createdAt: Date.now()
     };
+    // The form keeps the last values, so a stray second tap would save a copy.
+    const last = state.sets[state.sets.length - 1];
+    const sinceLast = last ? set.createdAt - last.createdAt : Infinity;
+    if (sinceLast >= 0 && sinceLast < DOUBLE_TAP_MS && last.gym === set.gym && last.date === set.date &&
+        sameExercise(last.exercise, set.exercise) && last.weight === set.weight &&
+        last.reps === set.reps && last.rir === set.rir && !set.notes) {
+      toast('Set ' + last.setNumber + ' already logged');
+      return;
+    }
     state.sets.push(set);
     if (isCustom) rememberCustom(name);
     saveState();
