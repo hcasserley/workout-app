@@ -71,7 +71,9 @@
         s.notes || ''
       ].map(csvEscape).join(','));
     }
-    return rows.join('\r\n') + '\r\n';
+    // Plain \n: some apps turn \r\n into two line breaks, which shows up as
+    // an empty row between every row. Excel reads \n fine.
+    return rows.join('\n') + '\n';
   }
 
   function parseCSV(text) {
@@ -289,6 +291,8 @@
   let currentExercise = '';
   let isCustom = false;
   let editingId = null;
+  let historyDetailOpen = false;
+  let historyScrollY = 0;
   let toastHandle = null;
   let wakeLock = null;
 
@@ -360,7 +364,7 @@
   // ---------- Landing / logger screen switching ----------
   function showLanding() {
     $('logger-screen').classList.add('hidden');
-    $('bottom-dock').classList.add('hidden');
+    $('history-screen').classList.add('hidden');
     $('landing-screen').classList.remove('hidden');
     updateNag();
     renderLastExport();
@@ -370,7 +374,6 @@
   function showLogger() {
     $('landing-screen').classList.add('hidden');
     $('logger-screen').classList.remove('hidden');
-    $('bottom-dock').classList.remove('hidden');
     $('gym-name').textContent = state.settings.gym;
     renderSetsList();
     updateSetNumberBadge();
@@ -678,6 +681,121 @@
     }
   }
 
+  // ---------- History ----------
+  // One workout = all sets on the same date at the same gym, newest first.
+  function groupWorkouts(sets) {
+    const byKey = new Map();
+    sets.slice().sort(compareSets).forEach(function (s) {
+      const key = s.date + '|' + s.gym;
+      if (!byKey.has(key)) byKey.set(key, { date: s.date, gym: s.gym, sets: [] });
+      byKey.get(key).sets.push(s);
+    });
+    return Array.from(byKey.values()).reverse();
+  }
+
+  // Exercises in the order they were first logged, each with its sets in order.
+  function groupByExercise(sets) {
+    const byName = new Map();
+    sets.forEach(function (s) {
+      const key = s.exercise.trim().toLowerCase();
+      if (!byName.has(key)) byName.set(key, { name: s.exercise, sets: [] });
+      byName.get(key).sets.push(s);
+    });
+    const groups = Array.from(byName.values());
+    groups.forEach(function (g) {
+      g.sets.sort(function (a, b) { return a.setNumber - b.setNumber || compareSets(a, b); });
+    });
+    return groups;
+  }
+
+  function makeEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function plural(n, word) {
+    return n + ' ' + word + (n === 1 ? '' : 's');
+  }
+
+  function formatHistoryDay(iso) {
+    const thisYear = iso.slice(0, 4) === todayISO().slice(0, 4);
+    return formatDayLabel(iso) + (thisYear ? '' : ', ' + iso.slice(0, 4));
+  }
+
+  function openHistoryScreen(title, backLabel) {
+    $('landing-screen').classList.add('hidden');
+    $('history-screen').classList.remove('hidden');
+    $('history-title').textContent = title;
+    $('history-back-btn').textContent = '\u2039 ' + backLabel;
+    $('history-content').innerHTML = '';
+  }
+
+  function showHistoryList(scrollY) {
+    openHistoryScreen('History', 'Gyms');
+    historyDetailOpen = false;
+    const content = $('history-content');
+    const workouts = groupWorkouts(state.sets);
+    if (!workouts.length) {
+      content.appendChild(makeEl('p', 'empty-note', 'No workouts logged yet.'));
+    }
+    workouts.forEach(function (w) {
+      const btn = makeEl('button', 'workout-btn');
+      btn.type = 'button';
+      const main = makeEl('span');
+      main.appendChild(makeEl('span', 'workout-day', formatHistoryDay(w.date)));
+      main.appendChild(makeEl('span', 'workout-summary',
+        plural(groupByExercise(w.sets).length, 'exercise') + ' \u00b7 ' + plural(w.sets.length, 'set')));
+      btn.appendChild(main);
+      btn.appendChild(makeEl('span', 'workout-gym', w.gym));
+      btn.addEventListener('click', function () {
+        historyScrollY = window.scrollY;
+        showWorkout(w);
+      });
+      content.appendChild(btn);
+    });
+    window.scrollTo(0, scrollY || 0);
+  }
+
+  function showWorkout(workout) {
+    openHistoryScreen(formatHistoryDay(workout.date) + (workout.gym ? ' \u00b7 ' + workout.gym : ''), 'History');
+    historyDetailOpen = true;
+    const content = $('history-content');
+    groupByExercise(workout.sets).forEach(function (group) {
+      const card = makeEl('section', 'card');
+      card.appendChild(makeEl('h2', 'history-exercise', group.name));
+      const table = makeEl('table', 'history-table');
+      const head = table.createTHead().insertRow();
+      ['Set', 'Weight', 'Reps', 'RIR'].forEach(function (label) {
+        const th = makeEl('th', '', label);
+        th.scope = 'col';
+        head.appendChild(th);
+      });
+      const body = table.createTBody();
+      group.sets.forEach(function (s) {
+        const row = body.insertRow();
+        [s.setNumber, formatWeight(s.weight), s.reps, round2(s.rir)].forEach(function (value) {
+          row.insertCell().textContent = String(value);
+        });
+        if (s.notes) {
+          const note = body.insertRow().insertCell();
+          note.colSpan = 4;
+          note.className = 'history-note';
+          note.textContent = s.notes;
+        }
+      });
+      card.appendChild(table);
+      content.appendChild(card);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function historyBack() {
+    if (historyDetailOpen) showHistoryList(historyScrollY);
+    else showLanding();
+  }
+
   // ---------- Rendering the logged sets ----------
   function formatWeight(w) {
     return String(round2(Number(w) || 0));
@@ -962,6 +1080,10 @@
 
     // Logger: back to the landing screen (state is kept)
     $('back-btn').addEventListener('click', showLanding);
+
+    // History
+    $('history-btn').addEventListener('click', function () { showHistoryList(0); });
+    $('history-back-btn').addEventListener('click', historyBack);
 
     // Date
     $('date-input').addEventListener('change', function () {

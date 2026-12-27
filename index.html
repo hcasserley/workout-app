@@ -38,6 +38,7 @@
       </div>
 
       <div class="landing-actions">
+        <button type="button" id="history-btn" class="btn">History</button>
         <button type="button" id="export-btn" class="btn">Export CSV</button>
         <button type="button" id="import-btn" class="btn">Import / restore from CSV</button>
         <p id="last-export" class="hint"></p>
@@ -112,6 +113,7 @@
           <input type="text" id="notes-input" class="text-input" placeholder="e.g. felt strong, slow negative" autocomplete="off">
         </div>
       </div>
+      <button type="button" id="log-btn" class="btn btn-success log-btn">Log set</button>
     </section>
 
     <section class="card" id="sets-card">
@@ -125,9 +127,13 @@
     </main>
   </section>
 
-  <div id="bottom-dock" class="bottom-dock hidden">
-    <button type="button" id="log-btn" class="btn btn-success log-btn">Log set</button>
-  </div>
+  <section id="history-screen" class="logger hidden" aria-label="Workout history">
+    <header class="logger-header">
+      <button type="button" id="history-back-btn" class="back-btn">&lsaquo; Gyms</button>
+      <span id="history-title" class="gym-name">History</span>
+    </header>
+    <main id="history-content" class="app-main"></main>
+  </section>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <input type="file" id="import-file" accept=".csv,text/csv,text/plain" class="sr-only" tabindex="-1">
