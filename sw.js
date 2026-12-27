@@ -1,7 +1,7 @@
 /* Workout Logger service worker.
    Cache-first with a background refresh, so the app opens instantly and
    works fully offline. Bump CACHE_NAME when the app files change. */
-const CACHE_NAME = 'workout-logger-v3';
+const CACHE_NAME = 'workout-logger-v4';
 const APP_SHELL = [
   './',
   './index.html',
